@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Natural Type Emulator</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --text: #1d2330; --muted: #5d6677;
+    --border: #d9dde5; --accent: #2f6fde; --accent-text: #ffffff;
+    --ok: #1f8a4c; --warn: #b26b00; --bad: #c0392b; --track: #e6e9ef;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171c; --panel: #1c2027; --text: #e6e9ef; --muted: #9aa3b2;
+      --border: #2e343e; --accent: #5b8ff0; --accent-text: #0b0d10;
+      --ok: #4cc386; --warn: #e3a33b; --bad: #ef6b5b; --track: #2a3039;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 12px 20px; border-bottom: 1px solid var(--border); background: var(--panel);
+  }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  header .spacer { flex: 1; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); display: inline-block; }
+  .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); }
+  main { max-width: 980px; margin: 0 auto; padding: 20px; display: grid; gap: 16px;
+         grid-template-columns: minmax(0, 1fr) 300px; }
+  @media (max-width: 760px) { main { grid-template-columns: minmax(0, 1fr); padding: 12px; } }
+  section { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 12px; }
+  textarea {
+    width: 100%; min-height: 320px; resize: vertical; padding: 12px;
+    border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text);
+    font: 14px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; color: var(--muted); font-size: 13px; margin-top: 6px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  label output { float: right; color: var(--text); font-variant-numeric: tabular-nums; }
+  select, input[type=number], input[type=password], input[type=text] {
+    width: 100%; padding: 7px 9px; border: 1px solid var(--border); border-radius: 7px;
+    background: var(--bg); color: var(--text); font: inherit;
+  }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  details { margin-top: 12px; } summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+  button {
+    padding: 9px 12px; border-radius: 7px; border: 1px solid var(--border);
+    background: var(--panel); color: var(--text); font: inherit; cursor: pointer;
+  }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); grid-column: 1 / -1; font-weight: 600; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; }
+  .s-pending, .s-paused { color: var(--warn); } .s-running { color: var(--accent); }
+  .s-completed { color: var(--ok); } .s-cancelled { color: var(--muted); } .s-failed { color: var(--bad); }
+  .bar { height: 8px; background: var(--track); border-radius: 4px; overflow: hidden; margin: 12px 0 6px; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+  .estimate { font-size: 13px; color: var(--muted); margin-top: 12px; min-height: 1.4em; }
+  .msg { color: var(--bad); font-size: 13px; margin-top: 8px; white-space: pre-wrap; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 10px; }
+  kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Natural Type Emulator</h1>
+  <span class="dot" id="conn" title="Server connection"></span>
+  <span id="version" class="row" style="margin:0"></span>
+  <span class="spacer"></span>
+  <button id="tokenBtn" type="button">Token</button>
+</header>
+
+<main>
+  <section>
+    <h2>Text to type</h2>
+    <textarea id="text" placeholder="Paste or write the text the host should type…" spellcheck="false"></textarea>
+    <div class="row"><span id="count">0 characters</span><span id="estimate"></span></div>
+  </section>
+
+  <div style="display:grid; gap:16px; align-content:start">
+    <section>
+      <h2>Typist</h2>
+      <label for="preset">Preset</label>
+      <select id="preset"></select>
+      <label for="wpm">Speed <output id="wpmOut"></output></label>
+      <input id="wpm" type="range" min="10" max="150" step="1">
+      <label for="err">Error rate <output id="errOut"></output></label>
+      <input id="err" type="range" min="0" max="10" step="0.1">
+      <label for="delay">Start delay (seconds)</label>
+      <input id="delay" type="number" min="0" max="60" step="1" value="5">
+      <details>
+        <summary>Advanced</summary>
+        <label for="var">Rhythm variability <output id="varOut"></output></label>
+        <input id="var" type="range" min="0" max="2" step="0.1">
+        <label for="think">Thinking pauses per word <output id="thinkOut"></output></label>
+        <input id="think" type="range" min="0" max="15" step="0.5">
+        <label for="uncorr">Errors left uncorrected <output id="uncorrOut"></output></label>
+        <input id="uncorr" type="range" min="0" max="50" step="1">
+      </details>
+    </section>
+
+    <section>
+      <h2>Job</h2>
+      <div><span id="state" class="badge s-cancelled">idle</span> <span id="detail" class="row" style="display:inline"></span></div>
+      <div class="bar"><div id="bar"></div></div>
+      <div class="row"><span id="progress"></span><span id="eta"></span></div>
+      <div class="buttons">
+        <button id="start" class="primary" type="button">Start typing</button>
+        <button id="pause" type="button">Pause</button>
+        <button id="resume" type="button">Resume</button>
+        <button id="cancel" type="button" style="grid-column: 1 / -1">Cancel</button>
+      </div>
+      <div class="msg" id="msg" role="alert"></div>
+      <p class="hint">After you press Start, focus the target window on the host before the countdown ends. Press <kbd>Esc</kbd> on the host to stop at any time.</p>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+const API = "/api/v1";
+const $ = (id) => document.getElementById(id);
+const ACTIVE = new Set(["pending", "running", "paused"]);
+let presets = {}, job = null, unauthorized = false, asking = false, submittedAt = 0, pollTimer = null, previewTimer = null, previewSeq = 0;
+
+// --- token (REQ-UI-001) ------------------------------------------------
+function readTokenFromHash() {
+  const m = location.hash.match(/token=([^&]+)/);
+  if (m) {
+    localStorage.setItem("nte-token", decodeURIComponent(m[1]));
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+}
+function token() { return localStorage.getItem("nte-token") || ""; }
+function askToken(reason) {
+  if (asking) return;
+  asking = true;
+  const t = prompt((reason ? reason + "\n\n" : "") + "Enter the access token printed by the server:", token());
+  asking = false;
+  if (t !== null) { localStorage.setItem("nte-token", t.trim()); unauthorized = false; init(); }
+}
+
+async function api(path, options = {}) {
+  const res = await fetch(API + path, {
+    ...options,
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token(), ...(options.headers || {}) },
+  });
+  if (res.status === 401) {
+    if (!unauthorized) { unauthorized = true; setTimeout(() => askToken("The server rejected the token."), 0); }
+    throw new Error("unauthorized");
+  }
+  const body = res.status === 204 ? null : await res.json().catch(() => null);
+  if (!res.ok) {
+    const d = body && body.detail;
+    const text = Array.isArray(d) ? d.map((e) => `${e.loc.slice(1).join(".")}: ${e.msg}`).join("\n") : (d || res.statusText);
+    const err = new Error(text); err.status = res.status; throw err;
+  }
+  return body;
+}
+
+// --- settings (REQ-UI-002) ---------------------------------------------
+function fmtPct(v) { return `${(+v).toFixed(1).replace(/\.0$/, "")}%`; }
+function updateOutputs() {
+  $("wpmOut").textContent = `${$("wpm").value} WPM`;
+  $("errOut").textContent = fmtPct($("err").value);
+  $("varOut").textContent = `${(+$("var").value).toFixed(1)}×`;
+  $("thinkOut").textContent = fmtPct($("think").value);
+  $("uncorrOut").textContent = fmtPct($("uncorr").value);
+  const n = [...$("text").value].length;
+  $("count").textContent = `${n.toLocaleString()} character${n === 1 ? "" : "s"}`;
+}
+function applyPreset(name) {
+  const p = presets[name]; if (!p) return;
+  $("wpm").value = Math.round(p.wpm);
+  $("err").value = (p.error_rate * 100).toFixed(1);
+  $("var").value = p.timing_variability;
+  $("think").value = (p.thinking_pause_probability * 100).toFixed(1);
+  $("uncorr").value = Math.round(p.uncorrected_error_rate * 100);
+  updateOutputs();
+}
+function requestBody() {
+  return {
+    text: $("text").value,
+    preset: $("preset").value,
+    overrides: {
+      wpm: +$("wpm").value,
+      error_rate: +$("err").value / 100,
+      timing_variability: +$("var").value,
+      thinking_pause_probability: +$("think").value / 100,
+      uncorrected_error_rate: +$("uncorr").value / 100,
+    },
+  };
+}
+
+// --- estimate (REQ-UI-003) ---------------------------------------------
+function fmtDuration(s) {
+  s = Math.max(0, Math.round(s));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return h ? `${h}h ${m}m` : m ? `${m}m ${sec}s` : `${sec}s`;
+}
+function schedulePreview() {
+  updateOutputs();
+  clearTimeout(previewTimer);
+  if (!$("text").value) { $("estimate").textContent = ""; return; }
+  previewTimer = setTimeout(async () => {
+    const seq = ++previewSeq;
+    try {
+      const p = await api("/preview", { method: "POST", body: JSON.stringify(requestBody()) });
+      if (seq === previewSeq) {
+        $("estimate").textContent = `≈ ${fmtDuration(p.estimated_duration_seconds)} · ${p.errors} typo${p.errors === 1 ? "" : "s"}`;
+      }
+    } catch (e) { if (seq === previewSeq) $("estimate").textContent = ""; }
+  }, 500);
+}
+
+// --- job (REQ-UI-004) --------------------------------------------------
+function render() {
+  const s = job ? job.state : "idle";
+  const active = ACTIVE.has(s);
+  $("state").textContent = s;
+  $("state").className = "badge s-" + (job ? s : "cancelled");
+  $("start").disabled = active || !$("text").value;
+  $("pause").disabled = !(s === "pending" || s === "running");
+  $("resume").disabled = s !== "paused";
+  $("cancel").disabled = !active;
+  if (!job) { $("bar").style.width = "0"; $("progress").textContent = ""; $("eta").textContent = ""; $("detail").textContent = ""; return; }
+  const pct = job.total_chars ? (100 * job.typed_chars / job.total_chars) : 0;
+  $("bar").style.width = pct.toFixed(1) + "%";
+  $("progress").textContent = `${job.typed_chars.toLocaleString()} / ${job.total_chars.toLocaleString()} chars`;
+  let detail = "", eta = "";
+  if (s === "pending") {
+    const left = submittedAt ? job.start_delay - (Date.now() - submittedAt) / 1000 : null;
+    detail = left !== null && left > 0 ? `starts in ${Math.ceil(left)}s` : "starting…";
+  } else if (s === "running" || s === "paused") {
+    const typing = job.estimated_duration_seconds - job.start_delay;
+    eta = `≈ ${fmtDuration(typing * (1 - job.actions_done / Math.max(job.actions_total, 1)))} left`;
+  } else if (s === "failed") {
+    $("msg").textContent = job.error || "The job failed.";
+  }
+  $("detail").textContent = detail;
+  $("eta").textContent = eta;
+}
+async function refresh() {
+  try {
+    job = await api("/jobs/current");
+    $("conn").className = "dot ok";
+  } catch (e) {
+    if (e.status === 404) job = null;
+    else if (e.message !== "unauthorized") $("conn").className = "dot bad";
+  }
+  render();
+  clearTimeout(pollTimer);
+  if (!unauthorized) pollTimer = setTimeout(refresh, job && ACTIVE.has(job.state) ? 400 : 3000);
+}
+async function control(action) {
+  $("msg").textContent = "";
+  try {
+    job = await api(`/jobs/current/${action}`, { method: "POST" });
+    render();
+  } catch (e) { if (e.message !== "unauthorized") $("msg").textContent = e.message; }
+  refresh();
+}
+$("start").onclick = async () => {
+  $("msg").textContent = "";
+  try {
+    job = await api("/jobs", { method: "POST", body: JSON.stringify({ ...requestBody(), start_delay: +$("delay").value }) });
+    submittedAt = Date.now();
+    render();
+  } catch (e) { if (e.message !== "unauthorized") $("msg").textContent = e.message; }
+  refresh();
+};
+$("pause").onclick = () => control("pause");
+$("resume").onclick = () => control("resume");
+$("cancel").onclick = () => control("cancel");
+$("tokenBtn").onclick = () => askToken("");
+$("preset").onchange = () => { applyPreset($("preset").value); schedulePreview(); };
+for (const id of ["text", "wpm", "err", "var", "think", "uncorr"]) $(id).addEventListener("input", () => { schedulePreview(); render(); });
+
+async function init() {
+  try {
+    const h = await fetch(API + "/health").then((r) => r.json());
+    $("version").textContent = "v" + h.version;
+    $("conn").className = "dot ok";
+  } catch (e) { $("conn").className = "dot bad"; }
+  try {
+    const p = await api("/profiles");
+    presets = p.presets;
+    const sel = $("preset"); sel.innerHTML = "";
+    for (const name of Object.keys(presets)) {
+      const o = document.createElement("option"); o.value = o.textContent = name; sel.appendChild(o);
+    }
+    sel.value = p.default;
+    applyPreset(p.default);
+  } catch (e) { /* asked for token already */ }
+  schedulePreview();
+  refresh();
+}
+readTokenFromHash();
+updateOutputs();
+init();
+</script>
+</body>
+</html>
