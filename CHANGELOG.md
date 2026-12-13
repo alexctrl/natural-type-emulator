@@ -8,6 +8,14 @@ The HTTP API is versioned separately by its path (`/api/v1`).
 
 ## [Unreleased]
 
+### Added
+
+- `start-server.bat`: double-click launcher for Windows that sets up the
+  environment on first run, keeps the access token in `.token`, starts the
+  server and opens the UI.
+- `natural-type serve --open`: open the UI in the host's browser as soon as
+  the server is ready.
+
 ## [0.1.0] - 2026-12-13
 
 First release.

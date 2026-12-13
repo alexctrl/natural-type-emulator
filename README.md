@@ -39,6 +39,18 @@ The algorithm and its research sources are in
 - On macOS, give the terminal (or Python) **Accessibility** permission in
   *System Settings → Privacy & Security*.
 
+## Quick start on Windows
+
+Install [Python](https://www.python.org/downloads/) 3.10+, download or clone
+this repository, and **double-click `start-server.bat`**. The first run sets
+everything up (about a minute); then the server starts and the UI opens in
+the browser. The window shows the links to open from other devices. Close the
+window or press Ctrl+C to stop.
+
+The token is saved in `.token` next to the script, so links keep working
+across restarts; delete the file to get a new token. Extra arguments are
+passed to the server, e.g. `start-server.bat --port 9000` from a terminal.
+
 ## Install
 
 On the host computer:
@@ -71,6 +83,9 @@ Press Esc on this computer to stop a running job. Ctrl+C stops the server.
 
 On Windows, allow Python through the firewall on **private** networks when
 asked.
+
+Add `--open` to also open the UI in the host's own browser once the server
+is ready.
 
 To keep the same token across restarts, set it yourself:
 
