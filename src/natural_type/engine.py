@@ -17,6 +17,7 @@ from natural_type.backends import KeyboardBackend
 from natural_type.planner import Plan
 
 _TICK = 0.05  # how often waits check for pause / cancel
+_MIN_HOLD = 0.010  # shortest hold used when catching up with the schedule
 
 
 class JobState(str, Enum):
@@ -200,10 +201,15 @@ class Job:
                 if not self._wait_until(timeline):
                     break
                 if action.kind != "pause":
+                    # If slow OS timers left us behind schedule, shorten the
+                    # hold so the lateness drains instead of accumulating.
+                    late = max(time.monotonic() - (timeline + self._shift), 0.0)
+                    hold = action.hold * scale
+                    hold = max(hold - late, min(hold, _MIN_HOLD))
                     held = action.char
                     self.backend.press(held)
                     try:
-                        self._sleep_uninterrupted(action.hold)
+                        self._hold(hold)
                     finally:
                         self.backend.release(held)
                         held = None
@@ -222,14 +228,11 @@ class Job:
                     self.backend.release(held)
             self._finish(JobState.FAILED, f"{type(exc).__name__}: {exc}")
 
-    def _sleep_uninterrupted(self, seconds: float) -> None:
-        """Key hold: short, never interrupted, so a key is never left down.
-
-        A hold longer than the interval to the next press simply delays that
-        press slightly: keys never overlap.
-        """
-        if seconds > 0 and self.time_scale > 0:
-            time.sleep(seconds * self.time_scale)
+    @staticmethod
+    def _hold(seconds: float) -> None:
+        """Key hold: short and never interrupted, so a key is never left down."""
+        if seconds > 0:
+            time.sleep(seconds)
 
 
 class JobManager:

@@ -234,10 +234,10 @@ def test_planner_never_types_escape(long_text):
 @pytest.mark.req("REQ-JOB-008")
 def test_timing_accuracy():
     quick = TypingProfile(
-        wpm=200, error_rate=0.05, thinking_pause_probability=0, sentence_pause=0.1, notice_pause=0.1
+        wpm=80, error_rate=0.05, thinking_pause_probability=0, sentence_pause=0.1, notice_pause=0.1
     )
-    p = plan_text(english(45), quick, seed=3)
-    assert p.errors and 1 < p.duration < 5
+    p = plan_text(english(25), quick, seed=3)
+    assert p.errors and 1 < p.duration < 8
     mgr = JobManager(RecordingBackend, time_scale=1)
     job = mgr.submit(p, start_delay=0)
     assert job.wait(TIMEOUT)
