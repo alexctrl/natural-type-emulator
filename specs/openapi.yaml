@@ -1,0 +1,275 @@
+openapi: 3.1.0
+info:
+  title: Natural Type Emulator API
+  version: 1.0.0
+  description: |
+    Control a host that types text with human-like timing and mistakes.
+    Behavioural requirements are in SPEC-004-http-api.md.
+servers:
+  - url: http://{host}:8765
+    variables:
+      host:
+        default: localhost
+security:
+  - bearerAuth: []
+
+paths:
+  /api/v1/health:
+    get:
+      operationId: health
+      summary: Liveness check and server version.
+      security: []
+      responses:
+        "200":
+          description: Server is up.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+
+  /api/v1/profiles:
+    get:
+      operationId: listProfiles
+      summary: List the built-in typing presets and their settings.
+      responses:
+        "200":
+          description: Presets.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Profiles" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/v1/preview:
+    post:
+      operationId: previewPlan
+      summary: Plan a text without typing it and return statistics.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PreviewRequest" }
+      responses:
+        "200":
+          description: Plan statistics.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Preview" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /api/v1/jobs:
+    post:
+      operationId: createJob
+      summary: Plan a text and start typing it on the host.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/JobRequest" }
+      responses:
+        "201":
+          description: Job created; it starts in the `pending` state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /api/v1/jobs/current:
+    get:
+      operationId: getCurrentJob
+      summary: The active job, or the most recent one.
+      responses:
+        "200":
+          description: Job.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/jobs/current/pause:
+    post:
+      operationId: pauseJob
+      summary: Pause the active job between keystrokes.
+      responses:
+        "200": { $ref: "#/components/responses/JobOk" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/v1/jobs/current/resume:
+    post:
+      operationId: resumeJob
+      summary: Resume a paused job.
+      responses:
+        "200": { $ref: "#/components/responses/JobOk" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/v1/jobs/current/cancel:
+    post:
+      operationId: cancelJob
+      summary: Cancel the active job.
+      responses:
+        "200": { $ref: "#/components/responses/JobOk" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+
+  responses:
+    JobOk:
+      description: Job after the transition.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Job" }
+    Unauthorized:
+      description: Missing or invalid bearer token.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: No job has been submitted yet.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: A job is already active, or the transition is not allowed.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    ValidationError:
+      description: The request body is invalid.
+
+  schemas:
+    Error:
+      type: object
+      required: [detail]
+      properties:
+        detail: { type: string }
+
+    Health:
+      type: object
+      required: [status, version]
+      properties:
+        status: { type: string, const: ok }
+        version: { type: string, example: 0.1.0 }
+
+    ErrorWeights:
+      type: object
+      description: Relative weights of each error kind (need not sum to 1).
+      additionalProperties: false
+      properties:
+        substitution: { type: number, minimum: 0 }
+        omission: { type: number, minimum: 0 }
+        insertion: { type: number, minimum: 0 }
+        transposition: { type: number, minimum: 0 }
+        doubling: { type: number, minimum: 0 }
+        case: { type: number, minimum: 0 }
+
+    TypingProfile:
+      type: object
+      description: Full set of typing parameters. See docs/algorithm.md.
+      additionalProperties: false
+      properties:
+        wpm: { type: number, minimum: 5, maximum: 250 }
+        timing_variability: { type: number, minimum: 0, maximum: 3 }
+        error_rate: { type: number, minimum: 0, maximum: 0.3 }
+        uncorrected_error_rate: { type: number, minimum: 0, maximum: 1 }
+        detection_probability: { type: number, exclusiveMinimum: 0, maximum: 1 }
+        max_detection_lag: { type: integer, minimum: 0, maximum: 20 }
+        word_boundary_detection: { type: number, minimum: 0, maximum: 1 }
+        error_weights: { $ref: "#/components/schemas/ErrorWeights" }
+        punctuation_pause: { type: number, minimum: 0, maximum: 10 }
+        sentence_pause: { type: number, minimum: 0, maximum: 10 }
+        paragraph_pause: { type: number, minimum: 0, maximum: 20 }
+        thinking_pause_probability: { type: number, minimum: 0, maximum: 1 }
+        thinking_pause: { type: number, minimum: 0, maximum: 20 }
+        notice_pause: { type: number, minimum: 0, maximum: 5 }
+        backspace_speed: { type: number, minimum: 0.2, maximum: 2 }
+        key_hold: { type: number, minimum: 0.03, maximum: 0.25 }
+
+    Profiles:
+      type: object
+      required: [default, presets]
+      properties:
+        default: { type: string, example: average }
+        presets:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/TypingProfile" }
+
+    PreviewRequest:
+      type: object
+      required: [text]
+      additionalProperties: false
+      properties:
+        text: { type: string, minLength: 1, maxLength: 100000 }
+        preset:
+          type: string
+          enum: [slow, average, fast, flawless]
+          default: average
+        overrides:
+          description: Profile fields that replace the preset's values.
+          type: object
+          default: {}
+        seed: { type: [integer, "null"], default: null }
+
+    JobRequest:
+      allOf:
+        - $ref: "#/components/schemas/PreviewRequest"
+        - type: object
+          properties:
+            start_delay:
+              type: number
+              minimum: 0
+              maximum: 60
+              default: 3
+              description: Seconds to wait before the first keystroke.
+
+    Preview:
+      type: object
+      required:
+        [estimated_duration_seconds, keystrokes, backspaces, errors, total_chars, profile]
+      properties:
+        estimated_duration_seconds: { type: number }
+        keystrokes: { type: integer }
+        backspaces: { type: integer }
+        errors: { type: integer }
+        total_chars: { type: integer }
+        profile: { $ref: "#/components/schemas/TypingProfile" }
+
+    Job:
+      type: object
+      required:
+        - id
+        - state
+        - created_at
+        - actions_done
+        - actions_total
+        - typed_chars
+        - total_chars
+        - estimated_duration_seconds
+        - errors_planned
+      properties:
+        id: { type: string }
+        state:
+          type: string
+          enum: [pending, running, paused, completed, cancelled, failed]
+        created_at: { type: string, format: date-time }
+        started_at: { type: [string, "null"], format: date-time }
+        finished_at: { type: [string, "null"], format: date-time }
+        start_delay: { type: number }
+        actions_done: { type: integer }
+        actions_total: { type: integer }
+        typed_chars: { type: integer }
+        total_chars: { type: integer }
+        estimated_duration_seconds: { type: number }
+        errors_planned: { type: integer }
+        error: { type: [string, "null"] }
