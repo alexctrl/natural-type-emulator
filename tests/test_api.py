@@ -63,7 +63,7 @@ def test_auth_required(client, backend, method, path, body, headers):
 
 
 @pytest.mark.req("REQ-API-002")
-def test_auth_can_be_disabled(manager):
+def test_no_token_means_no_auth(manager):
     client = TestClient(create_app(manager, None))
     assert client.get("/api/v1/profiles").status_code == 200
 

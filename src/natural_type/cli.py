@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import argparse
 import os
-import secrets
 import socket
 import sys
+import threading
+import time
+import urllib.request
+import webbrowser
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any, TextIO
 
 from natural_type import __version__
@@ -17,6 +20,7 @@ from natural_type.profile import DEFAULT_PRESET, PRESETS, TypingProfile, resolve
 
 TOKEN_ENV = "NATURAL_TYPE_TOKEN"
 DEFAULT_PORT = 8765
+OPEN_TIMEOUT = 15.0
 
 
 def _profile_args(p: argparse.ArgumentParser) -> None:
@@ -42,10 +46,12 @@ def build_parser() -> argparse.ArgumentParser:
     serve = sub.add_parser("serve", help="run the HTTP server and web UI on this host")
     serve.add_argument("--host", default="0.0.0.0", help="interface to bind (default: all)")
     serve.add_argument("--port", type=int, default=DEFAULT_PORT)
-    serve.add_argument("--token", help=f"access token (default: ${TOKEN_ENV}, else random)")
-    serve.add_argument("--no-auth", action="store_true", help="disable authentication (unsafe)")
+    serve.add_argument("--token", help=f"require this access token (default: ${TOKEN_ENV}; unset = no token)")
     serve.add_argument("--no-kill-switch", action="store_true", help="do not stop jobs on Esc")
     serve.add_argument("--dry-run", action="store_true", help="record keystrokes instead of typing them")
+    serve.add_argument(
+        "--open", action="store_true", help="open the UI in this computer's browser once ready"
+    )
 
     typ = sub.add_parser("type", help="type text on this machine after a countdown")
     _text_args(typ)
@@ -125,9 +131,8 @@ def lan_addresses() -> list[str]:
 
 
 def resolve_token(args: argparse.Namespace) -> str | None:
-    if args.no_auth:
-        return None
-    return args.token or os.environ.get(TOKEN_ENV) or secrets.token_urlsafe(16)
+    """The access token to require, or ``None`` for an open server (REQ-CLI-002)."""
+    return args.token or os.environ.get(TOKEN_ENV) or None
 
 
 def serve_banner(host: str, port: int, token: str | None) -> str:
@@ -138,9 +143,43 @@ def serve_banner(host: str, port: int, token: str | None) -> str:
     if token:
         lines.append(f"Access token: {token}")
     else:
-        lines.append("WARNING: authentication is disabled; anyone on the network can type on this host.")
+        lines.append("No access token: anyone on this network can use it (--token to require one).")
     lines.append("Press Esc on this computer to stop a running job. Ctrl+C stops the server.")
     return "\n".join(lines)
+
+
+def local_ui_url(host: str, port: int, token: str | None) -> str:
+    """URL of the UI as seen from the host itself (REQ-CLI-004)."""
+    name = "localhost" if host in ("0.0.0.0", "", "::") else host
+    return f"http://{name}:{port}/" + (f"#token={token}" if token else "")
+
+
+def open_when_ready(
+    url: str,
+    health_url: str,
+    timeout: float = OPEN_TIMEOUT,
+    opener: Callable[[str], object] = webbrowser.open,
+) -> threading.Thread:
+    """Open ``url`` in a browser as soon as ``health_url`` answers 200.
+
+    Runs in a background thread; gives up silently after ``timeout`` seconds.
+    """
+
+    def wait_and_open() -> None:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            try:
+                with urllib.request.urlopen(health_url, timeout=1) as res:
+                    if res.status == 200:
+                        opener(url)
+                        return
+            except OSError:
+                pass
+            time.sleep(0.2)
+
+    thread = threading.Thread(target=wait_and_open, name="open-browser", daemon=True)
+    thread.start()
+    return thread
 
 
 def _cmd_serve(args: argparse.Namespace, out: TextIO) -> int:
@@ -158,6 +197,9 @@ def _cmd_serve(args: argparse.Namespace, out: TextIO) -> int:
         kill_switch = KillSwitch(manager.cancel_active)
         kill_switch.start()
     print(serve_banner(args.host, args.port, token), file=out, flush=True)
+    if args.open:
+        url = local_ui_url(args.host, args.port, token)
+        open_when_ready(url, local_ui_url(args.host, args.port, None) + "api/v1/health")
     try:
         uvicorn.run(create_app(manager, token), host=args.host, port=args.port, log_level="warning")
     finally:

@@ -3,7 +3,7 @@
 from natural_type.planner import Action, Plan, PlannedError, plan_text
 from natural_type.profile import PRESETS, ErrorWeights, TypingProfile, resolve_profile
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "PRESETS",

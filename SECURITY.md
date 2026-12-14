@@ -9,11 +9,10 @@ host's keyboard.
 
 ## Safeguards
 
-- **Authentication is on by default.** Every API call except `health` needs
-  `Authorization: Bearer <token>`. Without `--token` or
-  `NATURAL_TYPE_TOKEN`, a random 128-bit token is generated at start-up.
-  Tokens are compared in constant time.
-- `--no-auth` exists for isolated test setups and prints a warning.
+- **Authentication is opt-in.** By default the server is open to anyone on
+  the network, which suits a trusted home LAN. With `--token` or
+  `NATURAL_TYPE_TOKEN`, every API call except `health` needs
+  `Authorization: Bearer <token>`, compared in constant time.
 - The UI receives the token in the URL fragment (`#token=…`), which browsers
   never send to the server or put in logs; the page stores it in
   `localStorage` and removes it from the address bar.
@@ -24,7 +23,8 @@ host's keyboard.
 
 - Use the server on trusted private networks only; never forward its port to
   the internet.
-- Use a long random token; rotate it if it may have leaked.
+- On any network you don't fully trust, start the server with a long random
+  token; rotate it if it may have leaked.
 - Traffic is plain HTTP. On a shared network, someone sniffing traffic can see
   the token and text. Put the server behind a TLS reverse proxy (Caddy,
   nginx) or a VPN such as WireGuard/Tailscale if that matters.

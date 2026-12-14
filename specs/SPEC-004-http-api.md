@@ -9,7 +9,8 @@ text and control the job. The machine-readable contract is
 [`openapi.yaml`](openapi.yaml); this file holds the behavioural requirements.
 
 Because the server turns HTTP requests into keystrokes on the host, it is
-effectively a remote-control interface. Authentication is on by default.
+effectively a remote-control interface. It is meant for a trusted LAN, so
+authentication is off unless the operator sets a token.
 
 ## Requirements
 
@@ -20,14 +21,14 @@ effectively a remote-control interface. Authentication is on by default.
 The server shall expose exactly the paths, methods and response status codes
 declared in `specs/openapi.yaml` under `/api/v1`.
 
-### REQ-API-002 — Bearer-token authentication
+### REQ-API-002 — Optional bearer-token authentication
 
 **Verification:** automated
 
-Every `/api/v1` endpoint except `/api/v1/health` shall require
-`Authorization: Bearer <token>`. A missing or wrong token shall return `401`.
-Tokens shall be compared in constant time. Authentication may be disabled
-only by an explicit operator option.
+When the server is started with a token, every `/api/v1` endpoint except
+`/api/v1/health` shall require `Authorization: Bearer <token>`; a missing or
+wrong token shall return `401`, and tokens shall be compared in constant time.
+Without a token, no endpoint shall require authentication.
 
 ### REQ-API-003 — Input validation
 
