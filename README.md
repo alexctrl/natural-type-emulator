@@ -41,6 +41,31 @@ The algorithm and its research sources are in
 
 ## Quick start on Windows
 
+### One line, nothing to download
+
+In **PowerShell**:
+
+```powershell
+irm https://raw.githubusercontent.com/alexctrl/natural-type-emulator/main/install.ps1 | iex
+```
+
+or in **Command Prompt** (this one also works in PowerShell):
+
+```bat
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/alexctrl/natural-type-emulator/main/install.ps1 | iex"
+```
+
+It installs the latest release in `%LOCALAPPDATA%\NaturalTypeEmulator`
+(and Python, with winget, if there is none), starts the server and opens the
+UI. Run the same line again to update and start it again; Ctrl+C stops it.
+To pass options to the server:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/alexctrl/natural-type-emulator/main/install.ps1))) --port 9000
+```
+
+### From a copy of the repository
+
 Install [Python](https://www.python.org/downloads/) 3.10+, download or clone
 this repository, and **double-click `start-server.bat`**. The first run sets
 everything up (about a minute); then the server starts and the UI opens in
@@ -73,7 +98,7 @@ natural-type serve
 It prints something like:
 
 ```text
-Natural Type Emulator 0.1.0
+Natural Type Emulator 0.2.0
 Open the UI from another computer:
   http://192.168.1.20:8765/
 No access token: anyone on this network can use it (--token to require one).

@@ -10,7 +10,9 @@ The package installs a `natural-type` command (also `python -m natural_type`).
 | `natural-type type` | Type text locally, after a countdown. |
 | `natural-type simulate` | Print the plan and its statistics; type nothing. |
 
-On Windows, `start-server.bat` wraps `serve --open` for double-click use.
+On Windows, `start-server.bat` wraps `serve --open` for double-click use,
+and `install.ps1` installs and starts it with one line, without a copy of
+the repository.
 
 ## Requirements
 
@@ -56,5 +58,20 @@ browser, at `http://localhost:<port>/` (or the `--host` address when it is not
 
 `start-server.bat` in the repository root shall, when double-clicked:
 create `.venv` and install the package on first run; then run
-`natural-type serve --open`, passing through any extra arguments. On failure it shall show the error and
-wait for a key press instead of closing the window.
+`natural-type serve --open`, passing through any extra arguments. On failure
+it shall show the error and wait for a key press instead of closing the
+window.
+
+### REQ-CLI-006 — One-line installer
+
+**Verification:** manual
+
+`install.ps1` in the repository root, run with
+`irm https://raw.githubusercontent.com/alexctrl/natural-type-emulator/main/install.ps1 | iex`
+in Windows PowerShell 5.1 or later, shall: find Python 3.10 or newer, or
+install it with winget when there is none; create a virtual environment in
+`%LOCALAPPDATA%\NaturalTypeEmulator` (or `NATURAL_TYPE_HOME`); install the
+wheel of the latest GitHub release unless that version is already
+installed; then run `natural-type serve --open`, passing through any
+arguments given to the script block. Errors shall be reported without
+closing the caller's terminal.
