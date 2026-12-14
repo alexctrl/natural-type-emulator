@@ -8,8 +8,12 @@ The HTTP API is versioned separately by its path (`/api/v1`).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
 ### Added
 
+- `install.ps1`: one-line install, update and start on Windows
+  (`irm .../install.ps1 | iex`), installing Python with winget if needed.
 - `start-server.bat`: double-click launcher for Windows that sets up the
   environment on first run, starts the server and opens the UI.
 - `natural-type serve --open`: open the UI in the host's browser as soon as
@@ -48,5 +52,6 @@ First release.
 - CLI: `natural-type serve`, `type`, `simulate`.
 - CI on Windows, macOS and Linux for Python 3.10–3.13.
 
-[Unreleased]: https://github.com/alexctrl/natural-type-emulator/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/alexctrl/natural-type-emulator/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/alexctrl/natural-type-emulator/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/alexctrl/natural-type-emulator/releases/tag/v0.1.0
