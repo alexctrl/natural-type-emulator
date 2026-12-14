@@ -47,9 +47,8 @@ everything up (about a minute); then the server starts and the UI opens in
 the browser. The window shows the links to open from other devices. Close the
 window or press Ctrl+C to stop.
 
-The token is saved in `.token` next to the script, so links keep working
-across restarts; delete the file to get a new token. Extra arguments are
-passed to the server, e.g. `start-server.bat --port 9000` from a terminal.
+Extra arguments are passed to the server, e.g. `start-server.bat --port 9000`
+from a terminal.
 
 ## Install
 
@@ -76,8 +75,8 @@ It prints something like:
 ```text
 Natural Type Emulator 0.1.0
 Open the UI from another computer:
-  http://192.168.1.20:8765/#token=Jx3k...
-Access token: Jx3k...
+  http://192.168.1.20:8765/
+No access token: anyone on this network can use it (--token to require one).
 Press Esc on this computer to stop a running job. Ctrl+C stops the server.
 ```
 
@@ -87,7 +86,8 @@ asked.
 Add `--open` to also open the UI in the host's own browser once the server
 is ready.
 
-To keep the same token across restarts, set it yourself:
+By default anyone on the network can use the server. To require an access
+token, set one (the printed links then include it):
 
 ```bash
 natural-type serve --token "a-long-random-secret"
@@ -96,8 +96,7 @@ natural-type serve --token "a-long-random-secret"
 
 ### 2. Open the UI from another device
 
-Open the printed link (it includes the token, which the page saves and then
-removes from the address bar). Paste the text, choose a preset or adjust
+Open the printed link. Paste the text, choose a preset or adjust
 speed and error rate; the page shows the estimated duration and typo count.
 
 ### 3. Type
@@ -131,17 +130,18 @@ panel or the API's `overrides` object). The full list, with meanings, is in
 
 ## HTTP API
 
-All endpoints are under `/api/v1` and, except `health`, need
-`Authorization: Bearer <token>`. Interactive docs are served at
+All endpoints are under `/api/v1`. If the server was started with a token,
+all except `health` need `Authorization: Bearer <token>`. Interactive docs are served at
 `/api/v1/docs`; the contract is [`specs/openapi.yaml`](specs/openapi.yaml).
 
 ```bash
 curl -X POST http://HOST:8765/api/v1/jobs \
-  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -H "Content-Type: application/json" \
   -d '{"text": "Hello from the API.", "preset": "fast", "overrides": {"wpm": 70}, "start_delay": 5}'
 
-curl -H "Authorization: Bearer $TOKEN" http://HOST:8765/api/v1/jobs/current
-curl -X POST -H "Authorization: Bearer $TOKEN" http://HOST:8765/api/v1/jobs/current/cancel
+curl http://HOST:8765/api/v1/jobs/current
+curl -X POST http://HOST:8765/api/v1/jobs/current/cancel
+# with a token: add  -H "Authorization: Bearer $TOKEN"
 ```
 
 | Method | Path | Purpose |
@@ -158,7 +158,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" http://HOST:8765/api/v1/jobs/curr
 The server turns network requests into keystrokes on the host: anyone who can
 use it can type anything, including commands into a terminal. So:
 
-- keep authentication on (it is by default) and use a long token;
+- on a network you don't fully trust, start it with `--token`;
 - run it only on trusted networks, and stop it when you're done;
 - don't expose the port to the internet.
 

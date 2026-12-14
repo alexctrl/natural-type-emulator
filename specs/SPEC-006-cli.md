@@ -27,10 +27,11 @@ the keyboard backend.
 
 **Verification:** automated
 
-`natural-type serve` shall take the token from `--token`, else from the
-`NATURAL_TYPE_TOKEN` environment variable, else generate a random one. It
-shall print the URLs to open, including the token in the URL fragment.
-`--no-auth` disables authentication and prints a warning.
+`natural-type serve` shall require an access token only when one is given
+by `--token` or, failing that, the `NATURAL_TYPE_TOKEN` environment
+variable; otherwise the server is open to the network. It shall print the
+URLs to open, with the token in the URL fragment when there is one, and say
+when no token is required.
 
 ### REQ-CLI-003 — Profile options
 
@@ -45,7 +46,7 @@ shall print the URLs to open, including the token in the URL fragment.
 
 `natural-type serve --open` shall open the web UI in the host's default
 browser, at `http://localhost:<port>/` (or the `--host` address when it is not
-`0.0.0.0`) with the token in the URL fragment, once
+`0.0.0.0`) with the token, if any, in the URL fragment, once
 `GET /api/v1/health` answers `200`. If the server does not answer within
 15 seconds, no browser shall be opened.
 
@@ -54,8 +55,6 @@ browser, at `http://localhost:<port>/` (or the `--host` address when it is not
 **Verification:** manual
 
 `start-server.bat` in the repository root shall, when double-clicked:
-create `.venv` and install the package on first run; reuse the token from
-`NATURAL_TYPE_TOKEN`, else from a git-ignored `.token` file, creating that
-file with a random token the first time; then run `natural-type serve --open`,
-passing through any extra arguments. On failure it shall show the error and
+create `.venv` and install the package on first run; then run
+`natural-type serve --open`, passing through any extra arguments. On failure it shall show the error and
 wait for a key press instead of closing the window.

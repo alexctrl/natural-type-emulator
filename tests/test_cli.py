@@ -58,16 +58,16 @@ def test_token_resolution(monkeypatch):
     monkeypatch.setenv("NATURAL_TYPE_TOKEN", "from-env")
     assert resolve_token(parser.parse_args(["serve"])) == "from-env"
     monkeypatch.delenv("NATURAL_TYPE_TOKEN")
-    generated = resolve_token(parser.parse_args(["serve"]))
-    assert generated and len(generated) >= 16
-    assert resolve_token(parser.parse_args(["serve", "--no-auth"])) is None
+    assert resolve_token(parser.parse_args(["serve"])) is None
 
 
 @pytest.mark.req("REQ-CLI-002")
 def test_banner():
     banner = serve_banner("192.168.1.20", 8765, "tok")
     assert "http://192.168.1.20:8765/#token=tok" in banner
-    assert "WARNING" in serve_banner("192.168.1.20", 8765, None)
+    open_banner = serve_banner("192.168.1.20", 8765, None)
+    assert "http://192.168.1.20:8765/\n" in open_banner
+    assert "#token" not in open_banner and "--token" in open_banner
 
 
 @pytest.mark.req("REQ-CLI-003")

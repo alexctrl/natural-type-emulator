@@ -24,5 +24,3 @@ htmlcov/
 .DS_Store
 Thumbs.db
 
-# Local access token written by start-server.bat
-.token

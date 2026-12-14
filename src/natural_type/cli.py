@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import secrets
 import socket
 import sys
 import threading
@@ -47,8 +46,7 @@ def build_parser() -> argparse.ArgumentParser:
     serve = sub.add_parser("serve", help="run the HTTP server and web UI on this host")
     serve.add_argument("--host", default="0.0.0.0", help="interface to bind (default: all)")
     serve.add_argument("--port", type=int, default=DEFAULT_PORT)
-    serve.add_argument("--token", help=f"access token (default: ${TOKEN_ENV}, else random)")
-    serve.add_argument("--no-auth", action="store_true", help="disable authentication (unsafe)")
+    serve.add_argument("--token", help=f"require this access token (default: ${TOKEN_ENV}; unset = no token)")
     serve.add_argument("--no-kill-switch", action="store_true", help="do not stop jobs on Esc")
     serve.add_argument("--dry-run", action="store_true", help="record keystrokes instead of typing them")
     serve.add_argument(
@@ -133,9 +131,8 @@ def lan_addresses() -> list[str]:
 
 
 def resolve_token(args: argparse.Namespace) -> str | None:
-    if args.no_auth:
-        return None
-    return args.token or os.environ.get(TOKEN_ENV) or secrets.token_urlsafe(16)
+    """The access token to require, or ``None`` for an open server (REQ-CLI-002)."""
+    return args.token or os.environ.get(TOKEN_ENV) or None
 
 
 def serve_banner(host: str, port: int, token: str | None) -> str:
@@ -146,7 +143,7 @@ def serve_banner(host: str, port: int, token: str | None) -> str:
     if token:
         lines.append(f"Access token: {token}")
     else:
-        lines.append("WARNING: authentication is disabled; anyone on the network can type on this host.")
+        lines.append("No access token: anyone on this network can use it (--token to require one).")
     lines.append("Press Esc on this computer to stop a running job. Ctrl+C stops the server.")
     return "\n".join(lines)
 

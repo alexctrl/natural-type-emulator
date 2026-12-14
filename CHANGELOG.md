@@ -11,10 +11,19 @@ The HTTP API is versioned separately by its path (`/api/v1`).
 ### Added
 
 - `start-server.bat`: double-click launcher for Windows that sets up the
-  environment on first run, keeps the access token in `.token`, starts the
-  server and opens the UI.
+  environment on first run, starts the server and opens the UI.
 - `natural-type serve --open`: open the UI in the host's browser as soon as
   the server is ready.
+
+### Changed
+
+- **Authentication is now opt-in.** `natural-type serve` no longer generates
+  a random token: without `--token` or `NATURAL_TYPE_TOKEN`, anyone on the
+  network can use the server.
+
+### Removed
+
+- `serve --no-auth`, now the default behaviour.
 
 ## [0.1.0] - 2026-12-13
 

@@ -13,7 +13,7 @@ external dependencies, so it works on an offline LAN.
 
 **Verification:** manual
 
-The UI shall accept the token from the URL fragment (`/#token=…`), store it in
+When the server requires a token, the UI shall accept it from the URL fragment (`/#token=…`), store it in
 the browser's local storage, and remove it from the address bar. A token
 field shall let the user enter or change it. A `401` response shall prompt
 for the token.

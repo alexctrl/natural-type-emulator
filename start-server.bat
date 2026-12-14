@@ -5,8 +5,8 @@ rem Double-click to run. Extra arguments go to "natural-type serve", e.g.
 rem   start-server.bat --port 9000
 rem   start-server.bat --dry-run        (record keystrokes, type nothing)
 rem
-rem The access token is kept in .token next to this file (delete it to get a
-rem new one), unless the NATURAL_TYPE_TOKEN environment variable is set.
+rem Anyone on the local network can use it. To require an access token, run
+rem   start-server.bat --token SOME-SECRET
 
 setlocal
 cd /d "%~dp0"
@@ -26,16 +26,9 @@ if not defined PY (
 %PY% -m venv .venv || goto :fail
 
 :check_install
-"%VENV_PY%" -c "import natural_type" >nul 2>nul && goto :token
+"%VENV_PY%" -c "import natural_type" >nul 2>nul && goto :run
 echo Installing Natural Type Emulator...
 "%VENV_PY%" -m pip install --disable-pip-version-check --quiet -e . || goto :fail
-
-:token
-if defined NATURAL_TYPE_TOKEN goto :run
-if not exist ".token" (
-    "%VENV_PY%" -c "import secrets; print(secrets.token_urlsafe(16))" > ".token" || goto :fail
-)
-set /p NATURAL_TYPE_TOKEN=<".token"
 
 :run
 "%VENV_PY%" -m natural_type serve --open %*

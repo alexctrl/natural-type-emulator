@@ -110,7 +110,7 @@ def _profile_from(req: PreviewRequest) -> TypingProfile:
 
 
 def create_app(manager: JobManager, token: str | None) -> FastAPI:
-    """Build the app. ``token=None`` disables authentication (operator opt-in)."""
+    """Build the app. With ``token=None`` (the default) no authentication is required."""
     app = FastAPI(
         title="Natural Type Emulator API",
         version=__version__,
